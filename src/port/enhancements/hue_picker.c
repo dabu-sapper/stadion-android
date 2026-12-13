@@ -4,7 +4,8 @@
 // stored choice replaces that hue wherever the game builds the Pokémon's model or icon (the team select screens,
 // battle, the lab). The picker is on the Pokémon card of the team select screens (TeamSelection_Preview: picking a
 // rental or a Game Boy Pokémon for a team, and a registered team's Pokémon): L / R step the hue round the colour
-// wheel by 15°, the stick turns it smoothly and Z goes back to the game's own hue. Compiled with the game code.
+// wheel by 15°, the D-pad by exactly 1°, the stick turns it smoothly and Z goes back to the game's own hue. Compiled
+// with the game code.
 // Restricted keeps the picker inside the species' own nickname hue range (the min / max of the species table
 // D_8006FF00 that the nickname hue is picked from); Unrestricted allows the whole wheel.
 #include <stdio.h>
@@ -177,12 +178,35 @@ static s32 HueStick(BattleMon* mon, f32 stick_x) {
     return 1;
 }
 
+// D-pad left / right: exactly 1° (Restricted stops at the ends of the species' range). 1 when the hue changed.
+static s32 HueDpad(BattleMon* mon, u16 pressed) {
+    hu_hue_id id = HueId(mon);
+    s16 now = Resolve(mon, id, GameShift(mon));
+    s16 next, lo, hi;
+
+    next = (s16)(hu_hue_signed(now) + ((pressed & BTN_DRIGHT) ? HU_HUE_UNITS_PER_DEGREE : -HU_HUE_UNITS_PER_DEGREE));
+    if (HueRange(mon, &lo, &hi)) {
+        next = hu_hue_clamp(next, lo, hi);
+    }
+    if (hu_hue_signed(next) == hu_hue_signed(now)) {
+        Audio_PlaySoundEffectById(SFX_MENU_ERROR); // at an end of the species' range
+        return 0;
+    }
+    hu_hue_set(Port_Enh_Hues(), id, next);
+    Audio_PlaySoundEffectById(SFX_MENU_SCROLL);
+    Port_Enh_SaveHues();
+    return 1;
+}
+
 int PortEnh_HuePickerInput(struct BattleMon* mon, uint16_t pressed, float stick_x) {
     if (mon == NULL || mon->species.id == 0 || mon->species.id > 151 || !Port_Enh_HueChoiceEnabled()) {
         return 0;
     }
     if (pressed & (BTN_L | BTN_R | BTN_Z)) {
         return HueButtons(mon, pressed);
+    }
+    if (pressed & (BTN_DLEFT | BTN_DRIGHT)) {
+        return HueDpad(mon, pressed);
     }
     return HueStick(mon, stick_x);
 }

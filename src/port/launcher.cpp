@@ -23,6 +23,7 @@
 #include "port_platform.h"
 #include "Engine.h"
 #include "rom_check.h"
+#include "StadionPort.h" // BTN_LZ
 #include "save_editor/save_editor_ui.h"
 #include "pad_assign.h"
 #include "enhancements/enhancements.h"
@@ -875,8 +876,9 @@ struct Input {
 };
 const Input kInputs[] = {
     { "A", BTN_A, Ship::UP },           { "B", BTN_B, Ship::UP },
-    { "Z", BTN_Z, Ship::UP },           { "Start", BTN_START, Ship::UP },
-    { "L", BTN_L, Ship::UP },           { "R", BTN_R, Ship::UP },
+    { "Z", BTN_Z, Ship::UP },           { "LZ", BTN_LZ, Ship::UP }, // LZ: the port's extra button (LZ_BUTTON.md)
+    { "Start", BTN_START, Ship::UP },   { "L", BTN_L, Ship::UP },
+    { "R", BTN_R, Ship::UP },
     { "D-Pad Up", BTN_DUP, Ship::UP },  { "D-Pad Down", BTN_DDOWN, Ship::UP },
     { "D-Pad Left", BTN_DLEFT, Ship::UP }, { "D-Pad Right", BTN_DRIGHT, Ship::UP },
     { "C Up", BTN_CUP, Ship::UP },      { "C Down", BTN_CDOWN, Ship::UP },
@@ -2417,7 +2419,7 @@ class LauncherWindow : public Ship::GuiWindow {
             Text(lx, ry + 5, name, gFonts.body);
             Text(tx, ry + 1, hint, gFonts.small, Theme::dim);
             const int c = Choice(id, { "On", "Off" }, on ? 0 : 1, cx, ry);
-            ry += 46;
+            ry += 40; // (five rows, the hue choice and Stat Exp fit above the bottom bar)
             return c;
         };
         int c = row("Move descriptions", "movedesc",
@@ -2448,6 +2450,13 @@ class LauncherWindow : public Ship::GuiWindow {
         if (c >= 0) {
             Port_Enh_SetTrainerMemoryEnabled(c == 0);
         }
+        c = row("Analog to digital", "a2d",
+                "The stick also works as the Control Pad, in the menus and most of the game. Not in the\n"
+                "Gallery, Ekans' Hoop Hurl or the hue picker on a Pokémon's card, which use it themselves.",
+                Port_Enh_AnalogToDigitalEnabled() != 0);
+        if (c >= 0) {
+            Port_Enh_SetAnalogToDigitalEnabled(c == 0);
+        }
         {
             // three wider choices: the hint goes under them
             static const int kModes[3] = { PORT_HUE_RESTRICTED, PORT_HUE_UNRESTRICTED, PORT_HUE_OFF };
@@ -2459,10 +2468,10 @@ class LauncherWindow : public Ship::GuiWindow {
             Text(lx, ry + 5, "Hue choice", gFonts.body);
             c = Choice("hue", { "Restricted", "Unrestricted", "Off" }, chosen, cx, ry, 96);
             Text(lx, ry + 33,
-                 "Pick each Pokémon's colour on its card in the team select screens: L / R (15° steps) or the stick (smooth),\n"
-                 "Z for the game's own. Restricted: only the hues a nickname can give that species. Kept in a file beside the save.",
+                 "Pick each Pokémon's colour on its card in the team select screens: L / R (15° steps), the Control Pad (1°)\n"
+                 "or the stick (smooth), Z for the game's own. Restricted: only the hues a nickname can give that species. Kept beside the save.",
                  gFonts.small, Theme::dim);
-            ry += 70;
+            ry += 64;
             if (c >= 0) Port_Enh_SetHueChoiceMode(kModes[c]);
         }
         {

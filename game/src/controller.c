@@ -108,13 +108,16 @@ void Cont_ReadInputs(void) {
     for (i = 0; i < 4; i++, controller++) {
         // if the contId is not 0, it means the controller is initialized.
         if (controller->contId != 0) {
+            u16 button;
+
             controller->rawStickX = controller->controllerData->stick_x;
             controller->rawStickY = controller->controllerData->stick_y;
-            controller->buttonPressed =
-                controller->controllerData->button & (controller->controllerData->button ^ controller->buttonDown);
-            controller->buttonReleased =
-                controller->buttonDown & (controller->controllerData->button ^ controller->buttonDown);
-            controller->buttonDown = controller->controllerData->button;
+            // PORT: LZ taken out, and the stick's D-pad direction added (the analog to digital enhancement)
+            button = PortEnh_ControllerButtons(i, controller->controllerData->button, controller->rawStickX,
+                                               controller->rawStickY);
+            controller->buttonPressed = button & (button ^ controller->buttonDown);
+            controller->buttonReleased = controller->buttonDown & (button ^ controller->buttonDown);
+            controller->buttonDown = button;
 
             Cont_AdjustAnalogStick(controller);
         } else {

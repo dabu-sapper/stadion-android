@@ -88,12 +88,17 @@ result to `gamecontrollerdb.txt` in the data folder, so it is recognized from th
 | N64 input | Keyboard | Controller |
 | --- | --- | --- |
 | A / B | X / Z | A / B |
-| Z | Left Shift or Space | Either trigger |
+| Z | Left Shift or Space | Right trigger |
+| LZ | Left Ctrl | Left trigger |
 | Start | Return | Start |
 | L / R | Q / E | Shoulder buttons |
 | D-pad | Arrow keys | D-pad |
 | C-buttons | I / K / J / L | Right stick |
 | Analog stick | W / A / S / D | Left stick |
+
+LZ is an extra button of the port (it has no N64 counterpart); nothing in Stadium uses it yet. With the **Analog to
+digital** enhancement on (the default), the analog stick also works as the D-pad everywhere except the Gallery, Ekans'
+Hoop Hurl and the hue picker on a Pokémon's card.
 
 ### Display and graphics
 

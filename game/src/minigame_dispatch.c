@@ -2,6 +2,7 @@
 #include "src/game_state.h"
 #include "src/jpeg_stream.h"
 #include "src/memory.h"
+#include "StadionPort.h"
 
 s16 gCamDistances[160] = {
     0,   105, 150, 220, 70,  120, 188, 75,  110, 160, 60,  80,  120, 60,  70,  100, 70,  130, 170, 80,  110, 65,  160,
@@ -102,7 +103,9 @@ void MiniGame_Dispatch(void) {
                     break;
                 case 13: // ekans minigame
                     FRAGMENT_LOAD(FRAGMENT_MINIGAME_ACTOR_FRAMEWORK);
+                    PortEnh_A2DSuspend(1); // PORT: Hoop Hurl aims with the D-pad (analog to digital)
                     var_s0 = FRAGMENT_LOAD_AND_CALL(FRAGMENT_EKANS_GAME, 0, 0);
+                    PortEnh_A2DSuspend(0);
                     break;
                 case 14: // crashes...
                     FRAGMENT_LOAD(FRAGMENT_MINIGAME_ACTOR_FRAMEWORK);

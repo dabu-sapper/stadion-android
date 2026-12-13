@@ -82,6 +82,14 @@ extern "C" void Port_Enh_SetOrderQueueEnabled(int on) {
     SetSetting("gEnhancements.OrderQueue", on);
 }
 
+extern "C" int Port_Enh_AnalogToDigitalEnabled(void) {
+    return Setting("PORT_ANALOG_TO_DIGITAL", "gEnhancements.AnalogToDigital");
+}
+
+extern "C" void Port_Enh_SetAnalogToDigitalEnabled(int on) {
+    SetSetting("gEnhancements.AnalogToDigital", on);
+}
+
 extern "C" int Port_Enh_TrainerMemoryEnabled(void) {
     return Setting("PORT_TRAINER_MEMORY", "gEnhancements.TrainerMemory");
 }
