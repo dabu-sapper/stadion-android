@@ -303,7 +303,8 @@ int Port_TextGlyph(uint32_t wide_index, int height, PortTextGlyph* out) {
     auto it = gGlyphs.find(key);
     if (it == gGlyphs.end()) {
         const uint32_t cp = gWide[wide_index];
-        const hu_glyph_style style = hu_glyph_style_for(height, HU_GLYPH_BOLD);
+        // small text edged (a 1 px dark edge, as Diaulos), which keeps dense kanji readable where bold fills them in
+        const hu_glyph_style style = hu_glyph_style_for(height, HU_GLYPH_EDGED);
         std::unique_ptr<hu_glyph, void (*)(hu_glyph*)> g(new hu_glyph{}, [](hu_glyph* x) {
             hu_glyph_free(x);
             delete x;
