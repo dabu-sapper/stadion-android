@@ -77,14 +77,16 @@ std::shared_ptr<Fast::Fast3dWindow> sWindow;
 
 // Default bindings, the same as pokemonStadiumRecomp's (src/main/input_bindings.cpp). Keyboard: X/Z = A/B, Shift or
 // Space = Z, Return (and keypad Enter, which libultraship reads as Return) = Start, arrows = D-pad, Q/E = L/R,
-// I/K/J/L = C-buttons, WASD = stick. Controller: A/B, either trigger = Z, Start, D-pad, shoulders = L/R, right stick =
-// C-buttons, left stick = stick.
+// I/K/J/L = C-buttons, WASD = stick, left Ctrl = LZ. Controller: A/B, right trigger = Z, left trigger = LZ (the port's
+// extra button, hippodrome-utils docs/specs/LZ_BUTTON.md), Start, D-pad, shoulders = L/R, right stick = C-buttons,
+// left stick = stick.
 std::shared_ptr<LUS::ControllerDefaultMappings> DefaultMappings() {
     using Ship::KbScancode;
     std::unordered_map<CONTROLLERBUTTONS_T, std::unordered_set<KbScancode>> keys = {
         { BTN_A, { KbScancode::LUS_KB_X } },
         { BTN_B, { KbScancode::LUS_KB_Z } },
         { BTN_Z, { KbScancode::LUS_KB_SHIFT, KbScancode::LUS_KB_SPACE } },
+        { BTN_LZ, { KbScancode::LUS_KB_CONTROL } },
         { BTN_START, { KbScancode::LUS_KB_ENTER } },
         { BTN_DUP, { KbScancode::LUS_KB_ARROWKEY_UP } },
         { BTN_DDOWN, { KbScancode::LUS_KB_ARROWKEY_DOWN } },
@@ -116,7 +118,8 @@ std::shared_ptr<LUS::ControllerDefaultMappings> DefaultMappings() {
         { BTN_R, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER } },
     };
     std::unordered_map<CONTROLLERBUTTONS_T, std::vector<std::pair<SDL_GamepadAxis, int32_t>>> padAxes = {
-        { BTN_Z, { { SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 1 }, { SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 1 } } },
+        { BTN_Z, { { SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 1 } } },
+        { BTN_LZ, { { SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 1 } } },
         { BTN_CUP, { { SDL_GAMEPAD_AXIS_RIGHTY, -1 } } },
         { BTN_CDOWN, { { SDL_GAMEPAD_AXIS_RIGHTY, 1 } } },
         { BTN_CLEFT, { { SDL_GAMEPAD_AXIS_RIGHTX, -1 } } },
@@ -138,12 +141,75 @@ std::shared_ptr<LUS::ControllerDefaultMappings> DefaultMappings() {
 
 // Configs written before these defaults hold libultraship's own ones (and nothing else: there was no way to change
 // them); they are dropped once so the defaults above apply.
-constexpr int32_t kControlsVersion = 1;
+// Version 2 added LZ: a player whose Z is on the left trigger (the old default had it on both) gets it on LZ instead,
+// and LZ's keyboard key, when LZ has nothing yet.
+constexpr int32_t kControlsVersion = 2;
+
+// The mapping ids of `button` of player `port` (1-4), libultraship's
+// gControllers.Port<n>.Buttons.<bitmask>ButtonMappingIds: "id,id,".
+std::string MappingIdsKey(int port, CONTROLLERBUTTONS_T button) {
+    return "gControllers.Port" + std::to_string(port) + ".Buttons." + std::to_string(button) + "ButtonMappingIds";
+}
+
+void MoveLeftTriggerToLZ(const std::shared_ptr<Ship::ConsoleVariable>& cvars, int port) {
+    const std::string zKey = MappingIdsKey(port, BTN_Z), lzKey = MappingIdsKey(port, BTN_LZ);
+    if (!std::string(cvars->GetString(lzKey.c_str(), "")).empty()) {
+        return; // LZ is already mapped
+    }
+    const int p = port - 1;
+    const std::string oldId = "P" + std::to_string(p) + "-B" + std::to_string(BTN_Z) + "-SDLA" +
+                              std::to_string(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) + "-ADP";
+    std::string zIds = cvars->GetString(zKey.c_str(), "");
+    std::string lzIds;
+    const size_t at = zIds.find(oldId + ",");
+    if (at != std::string::npos) {
+        zIds.erase(at, oldId.size() + 1);
+        if (zIds.empty()) {
+            cvars->ClearVariable(zKey.c_str());
+        } else {
+            cvars->SetString(zKey.c_str(), zIds.c_str());
+        }
+        // (field by field, as libultraship erases a mapping: ClearBlock reloads every variable from the file, which
+        // would undo the changes above)
+        for (const char* field : { ".ButtonMappingClass", ".Bitmask", ".SDLControllerAxis", ".AxisDirection" }) {
+            cvars->ClearVariable(("gControllers.ButtonMappings." + oldId + field).c_str());
+        }
+        const std::string newId = "P" + std::to_string(p) + "-B" + std::to_string(BTN_LZ) + "-SDLA" +
+                                  std::to_string(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) + "-ADP";
+        const std::string m = "gControllers.ButtonMappings." + newId;
+        cvars->SetString((m + ".ButtonMappingClass").c_str(), "SDLAxisDirectionToButtonMapping");
+        cvars->SetInteger((m + ".Bitmask").c_str(), BTN_LZ);
+        cvars->SetInteger((m + ".SDLControllerAxis").c_str(), SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+        cvars->SetInteger((m + ".AxisDirection").c_str(), 1);
+        lzIds += newId + ",";
+    }
+    if (port == 1) { // the keyboard plays player 1 by default
+        const std::string kbId = "P0-B" + std::to_string(BTN_LZ) + "-KB" + std::to_string(Ship::LUS_KB_CONTROL);
+        const std::string m = "gControllers.ButtonMappings." + kbId;
+        cvars->SetString((m + ".ButtonMappingClass").c_str(), "KeyboardKeyToButtonMapping");
+        cvars->SetInteger((m + ".Bitmask").c_str(), BTN_LZ);
+        cvars->SetInteger((m + ".KeyboardScancode").c_str(), Ship::LUS_KB_CONTROL);
+        lzIds += kbId + ",";
+    }
+    if (!lzIds.empty()) {
+        cvars->SetString(lzKey.c_str(), lzIds.c_str());
+    }
+}
+
 void MigrateControls(const std::shared_ptr<Ship::ConsoleVariable>& cvars) {
-    if (cvars->GetInteger("gPort.ControlsVersion", 0) >= kControlsVersion) {
+    const int32_t version = cvars->GetInteger("gPort.ControlsVersion", 0);
+    if (version >= kControlsVersion) {
         return;
     }
-    cvars->ClearBlock("gControllers");
+    if (version < 1) {
+        cvars->ClearBlock("gControllers");
+    } else {
+        for (int port = 1; port <= 4; port++) {
+            if (cvars->GetInteger(("gControllers.Port" + std::to_string(port) + ".HasConfig").c_str(), 0) != 0) {
+                MoveLeftTriggerToLZ(cvars, port);
+            }
+        }
+    }
     cvars->SetInteger("gPort.ControlsVersion", kControlsVersion);
     cvars->Save();
 }
@@ -282,13 +348,14 @@ bool Init() {
 
     ApplyAspect();
     ApplySoundSettings();
-    auto controlDeck = std::make_shared<LUS::ControlDeck>(std::vector<CONTROLLERBUTTONS_T>(), DefaultMappings(),
+    auto controlDeck = std::make_shared<LUS::ControlDeck>(std::vector<CONTROLLERBUTTONS_T>({ BTN_LZ }), DefaultMappings(),
                                                           std::unordered_map<CONTROLLERBUTTONS_T, std::string>({
                                                               { BTN_A, "A" },
                                                               { BTN_B, "B" },
                                                               { BTN_L, "L" },
                                                               { BTN_R, "R" },
                                                               { BTN_Z, "Z" },
+                                                              { BTN_LZ, "LZ" },
                                                               { BTN_START, "Start" },
                                                               { BTN_CLEFT, "CLeft" },
                                                               { BTN_CRIGHT, "CRight" },

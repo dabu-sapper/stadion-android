@@ -28,6 +28,10 @@ int Port_Enh_MoveDescriptionsEnabled(void); // MIDBATTLE_MOVE_DESCRIPTION
 void Port_Enh_SetMoveDescriptionsEnabled(int on);
 int Port_Enh_OrderQueueEnabled(void); // ORDER_QUEUEING
 void Port_Enh_SetOrderQueueEnabled(int on);
+// Analog to digital (ANALOG_TO_DIGITAL): the stick also works as the D-pad (analog_to_digital.c):
+// gEnhancements.AnalogToDigital; PORT_ANALOG_TO_DIGITAL=0/1 overrides it.
+int Port_Enh_AnalogToDigitalEnabled(void);
+void Port_Enh_SetAnalogToDigitalEnabled(int on);
 
 // Stat Exp difficulty (STATEXP_DIFFICULTY): for the rental Pokémon and for the opponent (COM) Pokémon, a Minimum and
 // a Maximum, each Vanilla (the default), Casual / Easy / Medium / Hard / Kaizo (hippodrome-utils' quadratic presets,

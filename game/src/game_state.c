@@ -529,7 +529,9 @@ void State_TitleScreen(void) {
 
                 case 13:
                     FRAGMENT_LOAD(FRAGMENT_MINIGAME_ACTOR_FRAMEWORK);
+                    PortEnh_A2DSuspend(1); // PORT: Hoop Hurl aims with the D-pad (analog to digital)
                     FRAGMENT_LOAD_AND_CALL(FRAGMENT_EKANS_GAME, 1, 0);
+                    PortEnh_A2DSuspend(0);
                     break;
             }
         }
@@ -1311,6 +1313,7 @@ void Game_Thread(UNUSED LEODiskID* arg) {
         state = Game_DoCopyProtection(gCurrentGameState);
         {
             Port_TraceState((int)state);
+            PortEnh_A2DGameState((int)state); // PORT: the analog to digital enhancement leaves the Gallery alone
         }
 
         switch (state) {

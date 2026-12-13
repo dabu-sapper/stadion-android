@@ -459,6 +459,9 @@ static void TeamSelection_Preview_PortHueChanged(unk_D_8423D3A8* arg0) {
 
 void TeamSelection_Preview_HandleInput(unk_D_8423D3A8* arg0) {
     Controller* cont = &gControllers[arg0->unk_03];
+    // PORT: the card reads the stick itself (the hue picker), so the stick's D-pad directions (the analog to digital
+    // enhancement) are left out here
+    u16 pressed = cont->buttonPressed & ~PortEnh_StickDpad(arg0->unk_03);
 
     if (BTN_IS_PRESSED(cont, BTN_A)) {
         if (arg0->unk_01 == 0) {
@@ -475,11 +478,11 @@ void TeamSelection_Preview_HandleInput(unk_D_8423D3A8* arg0) {
         arg0->unk_04 = 0;
         arg0->unk_02 = 1;
         arg0->unk_00 = 3;
-    } else if (BTN_IS_PRESSED(cont, BTN_DUP | BTN_DDOWN) && (arg0->unk_01 != 0)) {
+    } else if ((pressed & (BTN_DUP | BTN_DDOWN)) && (arg0->unk_01 != 0)) {
         Audio_PlaySoundEffectById(SFX_MENU_SCROLL);
         arg0->unk_02 ^= 1;
-    } else if (PortEnh_HuePickerInput(&arg0->unk_2C->unk_004, cont->buttonPressed, cont->stickX)) {
-        TeamSelection_Preview_PortHueChanged(arg0); // PORT: L / R / Z and the stick pick its hue (an enhancement)
+    } else if (PortEnh_HuePickerInput(&arg0->unk_2C->unk_004, pressed, cont->stickX)) {
+        TeamSelection_Preview_PortHueChanged(arg0); // PORT: L / R / Z, the D-pad and the stick pick its hue
     }
 
     arg0->unk_06 = arg0->unk_0E.left;

@@ -440,12 +440,28 @@ uint32_t PortEnh_CardEffectRandom(PortEnhCardEffect* effect);
 // Hue choice (hue_picker.c). PortEnh_HueShift: the hue to build `mon`'s model and icon with, `game_shift` being the
 // game's own (Model_ComputeNicknameColorVariant); PortEnh_HueBypass(1) keeps the game's own for the calls until
 // PortEnh_HueBypass(0) (a Hall of Fame record, which has no DVs). The team select screens' Pokémon card
-// (TeamSelection_Preview): PortEnh_HuePickerInput takes its L / R / Z and stick, 1 when the hue changed (the card then
+// (TeamSelection_Preview): PortEnh_HuePickerInput takes its L / R / Z, D-pad left / right and stick, 1 when the hue changed (the card then
 // rebuilds the model and the icon); PortEnh_HuePickerDraw draws the hue bar over the card's model picture.
 int16_t PortEnh_HueShift(struct BattleMon* mon, int16_t game_shift);
 void PortEnh_HueBypass(int on);
 int PortEnh_HuePickerInput(struct BattleMon* mon, uint16_t pressed, float stick_x);
 void PortEnh_HuePickerDraw(int x, int y, int w, int h, struct BattleMon* mon);
+// Analog to digital (analog_to_digital.c, hippodrome-utils docs/specs/ANALOG_TO_DIGITAL.md): Cont_ReadInputs passes
+// each controller's buttons and raw stick through PortEnh_ControllerButtons, which takes LZ out of them (the game has
+// no LZ: Port_ContLZ reads it) and, with the enhancement on, adds the D-pad direction the stick is pushed in.
+// PortEnh_StickDpad: the D-pad bits of controller `index` that only the stick holds (a screen that reads the stick
+// itself masks them out of its buttons: the Pokémon card's hue picker). PortEnh_A2DGameState: the game state the main
+// loop runs (the Gallery is left alone); PortEnh_A2DSuspend(1 / 0) around Ekans' Hoop Hurl, which reads both.
+uint16_t PortEnh_ControllerButtons(int index, uint16_t buttons, int16_t stick_x, int16_t stick_y);
+uint16_t PortEnh_StickDpad(int index);
+void PortEnh_A2DGameState(int state);
+void PortEnh_A2DSuspend(int on);
+// LZ (hippodrome-utils docs/specs/LZ_BUTTON.md): a port button (a bit the N64 pad leaves unused) the controls map
+// like any other, by default to the left trigger (Z is on the right one). Nothing in Stadium 1 uses it yet; it never
+// reaches the game's own buttons. Port_ContLZ: 1 while controller `index` holds it (`pressed`: only on the frame it
+// went down).
+#define BTN_LZ 0x0040
+int Port_ContLZ(int index, int pressed);
 // Trainer memory (stadion_trainer_memory.c, memory_screen.c). Team_LoadOpponentPreset has loaded the COM trainer (its
 // name and team go into the memory). The screen right before the player picks their Game Boy or rental Pokémon
 // (TeamSelection_RunModal, each frame after Controller_PollInputs): the choosing player's C button opens the memory
