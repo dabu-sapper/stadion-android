@@ -2,6 +2,8 @@
 #include "language_prompt.h"
 #include "file_io.h"
 
+#include <hippodrome/language_prompt.h>
+
 #include <libultraship/libultraship.h>
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <libultraship/bridge/resourcebridge.h>
@@ -18,23 +20,11 @@
 
 namespace Port {
 
-const char* const kLanguageCodes[8] = { "en", "es", "jp", "pt", "de", "ko", "fr", "it" };
-
 namespace {
 
-// a code above for an ISO 639-1 language ("ja" is the tables' "jp"), "" for any other
-std::string FromIso(std::string lang) {
-    std::transform(lang.begin(), lang.end(), lang.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-    lang = lang.substr(0, lang.find_first_of("_-.@"));
-    if (lang == "ja" || lang == "jp") {
-        return "jp";
-    }
-    for (const char* code : kLanguageCodes) {
-        if (lang == code) {
-            return lang;
-        }
-    }
-    return "";
+// a code above for a locale (hippodrome/language_prompt.h), "" for any other language
+std::string FromIso(const std::string& lang) {
+    return hu_language_from_locale(lang.c_str());
 }
 
 // translation/port.csv: id -> language -> cell (RFC 4180)
@@ -127,12 +117,6 @@ std::string LanguageName(const std::string& code, const std::string& in) {
     return Cell(("LANGUAGE_NAME_" + upper).c_str(), in);
 }
 
-void ReplaceAll(std::string& s, const std::string& from, const std::string& to) {
-    for (size_t at = s.find(from); at != std::string::npos; at = s.find(from, at + to.size())) {
-        s.replace(at, from.size(), to);
-    }
-}
-
 } // namespace
 
 std::vector<std::vector<std::string>> ParseCsv(const std::string& text) {
@@ -157,7 +141,7 @@ std::string NativeLanguageName(const std::string& code) {
 }
 
 bool IsOfficialLanguage(const std::string& code) {
-    return !code.empty() && code != "pt" && code != "ko" && FromIso(code) == code;
+    return hu_language_is_official(code.c_str());
 }
 
 std::string SystemLanguage() {
@@ -209,19 +193,14 @@ std::string RomLanguageFromHeader(const unsigned char* h) {
 }
 
 std::string PortText(const char* id, const std::string& lang, const std::string& rom, const std::string& locale) {
-    std::string s = Cell(id, lang);
-    if (!rom.empty()) {
-        const std::string name = LanguageName(rom, lang);
-        if (s.find("{a_rom}") != std::string::npos) {
-            const bool vowel = !name.empty() && strchr("AEIOUaeiou", name[0]) != nullptr;
-            ReplaceAll(s, "{a_rom}", (vowel ? "an " : "a ") + name);
-        }
-        ReplaceAll(s, "{rom}", name);
-    }
-    if (!locale.empty()) {
-        ReplaceAll(s, "{locale}", LanguageName(locale, lang));
-    }
-    return s;
+    const std::string text = Cell(id, lang);
+    const std::string romName = rom.empty() ? std::string() : LanguageName(rom, lang);
+    const std::string localeName = locale.empty() ? std::string() : LanguageName(locale, lang);
+    const char* romArg = rom.empty() ? nullptr : romName.c_str();
+    const char* localeArg = locale.empty() ? nullptr : localeName.c_str();
+    std::string out(hu_language_prompt_format(text.c_str(), romArg, localeArg, nullptr, 0) + 1, '\0');
+    out.resize(hu_language_prompt_format(text.c_str(), romArg, localeArg, out.data(), out.size()));
+    return out;
 }
 
 std::string PortTextCharacters(const std::vector<std::string>& langs) {
@@ -246,8 +225,10 @@ bool LanguagePromptDue(const std::string& path, LanguagePrompt* out) {
     LanguagePrompt p;
     p.rom = RomLanguage(path);
     p.locale = SystemLanguage();
-    p.official = IsOfficialLanguage(p.locale);
-    if (p.rom.empty() || p.locale.empty() || p.rom == p.locale) {
+    // Japanese ROMs cannot be loaded yet: a Japanese system is not told to dump one
+    p.kind = p.rom.empty() ? HU_LANGUAGE_PROMPT_NONE
+                           : hu_language_prompt_kind_for(p.locale.c_str(), p.rom.c_str(), p.locale != "jp");
+    if (p.kind == HU_LANGUAGE_PROMPT_NONE) {
         return false;
     }
     if (out != nullptr) {

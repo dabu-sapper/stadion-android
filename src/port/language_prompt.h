@@ -5,13 +5,14 @@
 // shown once (gPort.LanguagePrompted).
 #pragma once
 
+#include <hippodrome/language_prompt.h>
+
 #include <string>
 #include <vector>
 
 namespace Port {
 
-// The supported languages, in the tables' column order: en, es, jp, pt, de, ko, fr, it.
-extern const char* const kLanguageCodes[8];
+// The supported languages: hippodrome-utils' hu_language_codes (en, es, jp, pt, de, ko, fr, it).
 bool IsOfficialLanguage(const std::string& code); // has its own Stadium ROM (not pt or ko)
 // The language's name in its own language (LANGUAGE_NATIVE_*: "Deutsch", "日本語").
 std::string NativeLanguageName(const std::string& code);
@@ -45,7 +46,7 @@ std::string TextUpper(const std::string& utf8);
 struct LanguagePrompt {
     std::string rom;    // the ROM's language
     std::string locale; // the system's
-    bool official;      // the system's language has its own official ROM (the longer prompt)
+    hu_language_prompt_kind kind; // which prompt (hippodrome/language_prompt.h)
 };
 // Whether the prompt is due before the ROM at `path` starts, and for which languages.
 bool LanguagePromptDue(const std::string& path, LanguagePrompt* out);
