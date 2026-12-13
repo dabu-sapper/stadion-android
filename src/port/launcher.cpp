@@ -778,7 +778,7 @@ void LoadFonts(const State& s) {
         const bool uni = LoadExtraFont(gUnifont, "fonts/unifont_subset.otf");
         std::vector<std::string> langs = { Port::SystemLanguage(), Port::RomLanguage(s.rom) };
         if (langs[1].empty()) { // no ROM chosen yet: any official one
-            for (const char* code : Port::kLanguageCodes) {
+            for (const char* code : hu_language_codes) {
                 if (Port::IsOfficialLanguage(code)) langs.push_back(code);
             }
         }
@@ -1189,6 +1189,15 @@ class LauncherWindow : public Ship::GuiWindow {
         }
         mChanged = ApplyPick();
         ApplyFirstRunGraphics();
+        // the language prompt opens as soon as a valid Stadium ROM is loaded (as in Diaulos), once per ROM path
+        if (s.rom != mPromptCheckedRom) {
+            mPromptCheckedRom = s.rom;
+            if (!s.rom.empty() && CheckRom(s.rom).empty() && Port::LanguagePromptDue(s.rom, &mPrompt)) {
+                mPromptStep = kPromptAsk;
+                mPromptFromPlay = false;
+                mFocusReset = true;
+            }
+        }
         if (Handheld()) {
             DrawHandheld();
             if (mChanged) {
@@ -1278,14 +1287,17 @@ class LauncherWindow : public Ship::GuiWindow {
     bool mPromptTestOpened = false;
     Port::LanguagePrompt mPrompt;
     std::string mPromptChoice;
+    std::string mPromptCheckedRom; // the ROM path the prompt was last checked for
+    bool mPromptFromPlay = false;  // opened by PLAY: the game starts once it is answered
 
-    // PLAY: the language prompt first when it is due, else start
+    // PLAY: the language prompt first if it is still due (it normally opened when the ROM was loaded), else start
     void RequestPlay(State& s) {
         if (!ReadyToPlay(s)) {
             return;
         }
         if (Port::LanguagePromptDue(s.rom, &mPrompt)) {
             mPromptStep = kPromptAsk;
+            mPromptFromPlay = true;
             mFocusReset = true;
             return;
         }
@@ -1311,10 +1323,7 @@ class LauncherWindow : public Ship::GuiWindow {
         const std::string langs[2] = { mPrompt.locale, mPrompt.rom };
         float y = top + 20;
         if (mPromptStep == kPromptAsk) {
-            // (Japanese ROMs can't be loaded yet, so a Japanese system isn't told to dump one)
-            const char* body = !mPrompt.official       ? "LANGUAGE_PROMPT_UNOFFICIAL"
-                               : mPrompt.locale == "jp" ? "LANGUAGE_PROMPT_OFFICIAL_UNSUPPORTED"
-                                                        : "LANGUAGE_PROMPT_OFFICIAL";
+            const char* body = hu_language_prompt_text_id(mPrompt.kind);
             for (int i = 0; i < 2; i++) {
                 const std::string& lang = langs[i];
                 y += Paragraph(x, y, w, Port::PortText(body, lang, mPrompt.rom, mPrompt.locale), gFonts.body) + 8;
@@ -1359,7 +1368,10 @@ class LauncherWindow : public Ship::GuiWindow {
             ImGui::IsKeyPressed(ImGuiKey_Enter)) {
             Port::LanguagePromptAnswered(mPromptChoice);
             mPromptStep = kPromptNone;
-            *mPlay = true;
+            mFocusReset = true;
+            if (mPromptFromPlay) {
+                *mPlay = true;
+            }
         }
     }
 
