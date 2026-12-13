@@ -1,0 +1,72 @@
+name: Stadion Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Stadion release tag (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Validate version
+        env:
+          TAG: ${{ inputs.version }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "PORT_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Checkout official Stadion source
+        uses: actions/checkout@v4
+        with:
+          repository: team-hippodrome/stadion
+          ref: ${{ inputs.version }}
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build python3 pkg-config
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.14206865' 'cmake;3.31.6'
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          printf 'sdk.dir=%s\ncmake.dir=%s\n' "$SDK" "$SDK/cmake/3.31.6" > android/local.properties
+
+      - name: Build ARM64 debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace -PportVersion="$PORT_VERSION" assembleDebug
+
+      - name: Package and verify APK
+        run: |
+          mkdir -p dist
+          APK="dist/stadion-android-arm64-v${PORT_VERSION}-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          (cd dist && sha256sum *.apk > SHA256SUMS)
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: stadion-android-arm64-${{ inputs.version }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
